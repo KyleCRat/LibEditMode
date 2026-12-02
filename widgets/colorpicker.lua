@@ -1,13 +1,7 @@
-local _, ns = ...
-local lib
-if ns.LibEditMode then
-	lib = ns.LibEditMode
-else
-	local MINOR, prevMinor = 15
-	lib, prevMinor = LibStub('LibEditMode')
-	if prevMinor > MINOR then
-		return
-	end
+local MINOR = 17
+local lib, minor = LibStub('LibEditMode-RPGBossBar-1.0')
+if minor > MINOR then
+	return
 end
 
 local function showTooltip(self)
@@ -17,6 +11,19 @@ local function showTooltip(self)
 		SettingsTooltip:SetText(self.setting.name, 1, 1, 1)
 		SettingsTooltip:AddLine(self.setting.desc)
 		SettingsTooltip:Show()
+	end
+end
+
+local function refreshOwnerWidgets(widget)
+	local owner = widget:GetParent()
+	owner = owner and owner:GetParent()
+
+	if owner and not owner.RefreshWidgets then
+		owner = owner:GetParent()
+	end
+
+	if owner and owner.RefreshWidgets then
+		owner:RefreshWidgets()
 	end
 end
 
@@ -62,17 +69,19 @@ end
 
 function colorPickerMixin:Refresh()
 	local data = self.setting
-	if type(data.disabled) == 'function' then
-		self:SetEnabled(not data.disabled(lib:GetActiveLayoutName()))
-	else
-		self:SetEnabled(not data.disabled)
+	local disabled = data.disabled
+	if type(disabled) == 'function' then
+		disabled = disabled(lib:GetActiveLayoutName(), data)
 	end
 
-	if type(data.hidden) == 'function' then
-		self:SetShown(not data.hidden(lib:GetActiveLayoutName()))
-	else
-		self:SetShown(not data.hidden)
+	self:SetEnabled(not disabled)
+
+	local hidden = data.hidden
+	if type(hidden) == 'function' then
+		hidden = hidden(lib:GetActiveLayoutName(), data)
 	end
+
+	self:SetShown(not hidden)
 end
 
 function colorPickerMixin:OnColorChanged(color)
@@ -87,7 +96,7 @@ function colorPickerMixin:OnColorChanged(color)
 	self.colorInfo.b = b
 	self.colorInfo.opacity = a
 
-	self:GetParent():GetParent():RefreshWidgets()
+	refreshOwnerWidgets(self)
 end
 
 function colorPickerMixin:SetEnabled(enabled)

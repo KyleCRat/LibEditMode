@@ -1,19 +1,26 @@
-local _, ns = ...
-local lib
-if ns.LibEditMode then
-	lib = ns.LibEditMode
-else
-	local MINOR, prevMinor = 15
-	lib, prevMinor = LibStub('LibEditMode')
-	if prevMinor > MINOR then
-		return
-	end
+local MINOR = 17
+local lib, minor = LibStub('LibEditMode-RPGBossBar-1.0')
+if minor > MINOR then
+	return
 end
 
 lib.SettingType.Expander = 'expander'
 
 local ARROW_UP = ' |A:editmode-up-arrow:16:11:0:3|a'
 local ARROW_DOWN = ' |A:editmode-down-arrow:16:11:0:-4|a'
+
+local function refreshOwnerWidgets(widget)
+	local owner = widget:GetParent()
+	owner = owner and owner:GetParent()
+
+	if owner and not owner.RefreshWidgets then
+		owner = owner:GetParent()
+	end
+
+	if owner and owner.RefreshWidgets then
+		owner:RefreshWidgets()
+	end
+end
 
 local expanderMixin = {}
 function expanderMixin:Setup(data)
@@ -30,11 +37,12 @@ end
 
 function expanderMixin:Refresh()
 	local data = self.setting
-	if type(data.hidden) == 'function' then
-		self:SetShown(not data.hidden(lib:GetActiveLayoutName()))
-	else
-		self:SetShown(not data.hidden)
+	local hidden = data.hidden
+	if type(hidden) == 'function' then
+		hidden = hidden(lib:GetActiveLayoutName(), data)
 	end
+
+	self:SetShown(not hidden)
 end
 
 function expanderMixin:SetExpandedState(expanded)
@@ -55,7 +63,7 @@ function expanderMixin:SetExpandedState(expanded)
 	self.Label:SetText(text)
 	self.Divider:SetShown(not expanded)
 
-	self:GetParent():GetParent():RefreshWidgets()
+	refreshOwnerWidgets(self)
 end
 
 function expanderMixin:OnMouseUp()

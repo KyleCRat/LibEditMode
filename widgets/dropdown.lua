@@ -1,13 +1,7 @@
-local _, ns = ...
-local lib
-if ns.LibEditMode then
-	lib = ns.LibEditMode
-else
-	local MINOR, prevMinor = 15
-	lib, prevMinor = LibStub('LibEditMode')
-	if prevMinor > MINOR then
-		return
-	end
+local MINOR = 17
+local lib, minor = LibStub('LibEditMode-RPGBossBar-1.0')
+if minor > MINOR then
+	return
 end
 
 local function showTooltip(self)
@@ -17,6 +11,37 @@ local function showTooltip(self)
 		SettingsTooltip:SetText(self.setting.name, 1, 1, 1)
 		SettingsTooltip:AddLine(self.setting.desc)
 		SettingsTooltip:Show()
+	end
+end
+
+local function refreshOwnerWidgets(widget)
+	local owner = widget:GetParent()
+	owner = owner and owner:GetParent()
+
+	if owner and not owner.RefreshWidgets then
+		owner = owner:GetParent()
+	end
+
+	if owner and owner.RefreshWidgets then
+		owner:RefreshWidgets()
+	end
+end
+
+local function getDialog()
+	return lib.internal and lib.internal.dialog
+end
+
+local function onMenuOpen(dropdown)
+	local dialog = getDialog()
+	if dialog and dialog.OnDropdownMenuOpen then
+		dialog:OnDropdownMenuOpen(dropdown)
+	end
+end
+
+local function onMenuClose(dropdown)
+	local dialog = getDialog()
+	if dialog and dialog.OnDropdownMenuClose then
+		dialog:OnDropdownMenuClose(dropdown)
 	end
 end
 
@@ -40,19 +65,49 @@ end
 local function set(data)
 	data.set(lib:GetActiveLayoutName(), data.value, false)
 
-	data.widget:GetParent():GetParent():RefreshWidgets()
+	if data.widget then
+		refreshOwnerWidgets(data.widget)
+	end
+end
+
+local function createGeneratedMenuDescription(rootDescription, data)
+	if data.multiple then
+		return rootDescription
+	end
+
+	local description = {}
+	setmetatable(description, {
+		__index = function(_, key)
+			local value = rootDescription[key]
+
+			if type(value) == 'function' then
+				return function(_, ...)
+					return value(rootDescription, ...)
+				end
+			end
+
+			return value
+		end,
+	})
+
+	function description:CreateCheckbox(text, isSelected, setSelected, value)
+		return rootDescription:CreateRadio(text, isSelected, setSelected, value)
+	end
+
+	return description
 end
 
 local dropdownMixin = {}
 function dropdownMixin:Setup(data)
 	self.setting = data
 	self.Label:SetText(data.name)
+	self.Dropdown:ClearMenuState()
+	self.Dropdown:SetDefaultText(data.defaultText or data.name)
 	self:Refresh()
 
 	if data.generator then
-		-- let the user have full control
 		self.Dropdown:SetupMenu(function(owner, rootDescription)
-			pcall(data.generator, owner, rootDescription, data)
+			pcall(data.generator, owner, createGeneratedMenuDescription(rootDescription, data), data)
 		end)
 	elseif data.values then
 		self.Dropdown:SetupMenu(function(_, rootDescription)
@@ -90,17 +145,19 @@ end
 
 function dropdownMixin:Refresh()
 	local data = self.setting
-	if type(data.disabled) == 'function' then
-		self:SetEnabled(not data.disabled(lib:GetActiveLayoutName()))
-	else
-		self:SetEnabled(not data.disabled)
+	local disabled = data.disabled
+	if type(disabled) == 'function' then
+		disabled = disabled(lib:GetActiveLayoutName(), data)
 	end
 
-	if type(data.hidden) == 'function' then
-		self:SetShown(not data.hidden(lib:GetActiveLayoutName()))
-	else
-		self:SetShown(not data.hidden)
+	self:SetEnabled(not disabled)
+
+	local hidden = data.hidden
+	if type(hidden) == 'function' then
+		hidden = hidden(lib:GetActiveLayoutName(), data)
 	end
+
+	self:SetShown(not hidden)
 end
 
 function dropdownMixin:SetEnabled(enabled)
@@ -123,11 +180,16 @@ lib.internal:CreatePool(lib.SettingType.Dropdown, function()
 
 	local dropdown = CreateFrame('DropdownButton', nil, frame, 'WowStyle1DropdownTemplate')
 	dropdown:SetPoint('LEFT', label, 'RIGHT', 5, 0)
-	dropdown:SetSize(200, 30)
+	dropdown:SetPoint('RIGHT', frame, 'RIGHT', -4, 0)
+	dropdown:SetHeight(30)
+	dropdown:RegisterCallback(DropdownButtonMixin.Event.OnMenuOpen, onMenuOpen, dropdown)
+	dropdown:RegisterCallback(DropdownButtonMixin.Event.OnMenuClose, onMenuClose, dropdown)
 	frame.Dropdown = dropdown
 
 	return frame
 end, function(_, frame)
+	frame.Dropdown:ClearMenuState()
 	frame:Hide()
 	frame.layoutIndex = nil
+	frame.setting = nil
 end)

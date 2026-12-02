@@ -1,13 +1,7 @@
-local _, ns = ...
-local lib
-if ns.LibEditMode then
-	lib = ns.LibEditMode
-else
-	local MINOR, prevMinor = 15
-	lib, prevMinor = LibStub('LibEditMode')
-	if prevMinor > MINOR then
-		return
-	end
+local MINOR = 17
+local lib, minor = LibStub('LibEditMode-RPGBossBar-1.0')
+if minor > MINOR then
+	return
 end
 
 local function showTooltip(self)
@@ -20,7 +14,57 @@ local function showTooltip(self)
 	end
 end
 
+local function refreshOwnerWidgets(widget)
+	local owner = widget
+	while owner and not owner.RefreshWidgets do
+		owner = owner:GetParent()
+	end
+
+	if not owner and lib.internal and lib.internal.dialog and lib.internal.dialog:IsShown() then
+		owner = lib.internal.dialog
+	end
+
+	if owner and owner.RefreshWidgets then
+		owner:RefreshWidgets()
+	end
+end
+
+local function setValueIfChanged(widget, value)
+    local data = widget.setting
+    local layoutName = lib:GetActiveLayoutName()
+    local currentValue = data.get(layoutName)
+    if currentValue == nil then
+        currentValue = data.default
+    end
+
+    if value == currentValue then
+        return
+    end
+
+    data.set(layoutName, value, false)
+    refreshOwnerWidgets(widget)
+end
+
 local sliderMixin = {}
+
+local function isDisabled(data)
+	if type(data.disabled) == 'function' then
+		return data.disabled(lib:GetActiveLayoutName(), data)
+	end
+
+	return data.disabled
+end
+
+local function snapValueToStep(value, minValue, stepSize)
+	if not stepSize or stepSize <= 0 then
+		return value
+	end
+
+	local snappedValue = minValue + (math.floor(((value - minValue) / stepSize) + 0.5) * stepSize)
+
+	return tonumber(string.format('%.10f', snappedValue))
+end
+
 function sliderMixin:Setup(data)
 	self.setting = data
 	self.Label:SetText(data.name)
@@ -38,24 +82,37 @@ end
 
 function sliderMixin:Refresh()
 	local data = self.setting
-	if type(data.disabled) == 'function' then
-		self:SetEnabled(not data.disabled(lib:GetActiveLayoutName()))
-	else
-		self:SetEnabled(not data.disabled)
+	self:SetEnabled(not isDisabled(data))
+
+	if self.formatters and self.Slider and self.Slider.SetValue and not self.EditBox:HasFocus() then
+		local value = data.get(lib:GetActiveLayoutName())
+		if value == nil then
+			value = data.default
+		end
+
+        if self.Slider.Slider:GetValue() ~= value then
+            self.suppressSliderChange = true
+            self.Slider:SetValue(value)
+            self.suppressSliderChange = false
+        end
+		self.Slider:FormatValue(value)
 	end
 
-	if type(data.hidden) == 'function' then
-		self:SetShown(not data.hidden(lib:GetActiveLayoutName()))
-	else
-		self:SetShown(not data.hidden)
+	local hidden = data.hidden
+	if type(hidden) == 'function' then
+		hidden = hidden(lib:GetActiveLayoutName(), data)
 	end
+
+	self:SetShown(not hidden)
 end
 
 function sliderMixin:OnSliderValueChanged(value)
-	if not self.initInProgress then
-		self.setting.set(lib:GetActiveLayoutName(), value, false)
+	if not self.initInProgress and not self.suppressSliderChange then
+		if self.setting.snapToStep then
+			value = snapValueToStep(value, self.setting.minValue or 0, self.setting.valueStep)
+		end
 
-		self:GetParent():GetParent():RefreshWidgets()
+        setValueIfChanged(self, value)
 	end
 end
 
@@ -65,21 +122,34 @@ function sliderMixin:SetEnabled(enabled)
 	self.EditBox:SetShown(enabled)
 end
 
+local function positionEditBoxNormally(self)
+	local parent = self:GetParent()
+
+	self:ClearAllPoints()
+	self:SetPoint('RIGHT', parent, 'RIGHT', -4, 0)
+	self:SetSize(46, 24)
+end
+
 local function onEditFocus(self)
 	local parent = self:GetParent()
+	local value = parent.Slider.Slider:GetValue()
 
 	-- hide slider
 	parent.Slider:Hide()
 
 	-- resize editbox to take up the available space
 	self:ClearAllPoints()
-	self:SetPoint('RIGHT', parent.Slider.RightText, 5, 0)
-	self:SetPoint('TOPLEFT', parent.Slider)
-	self:SetPoint('BOTTOMLEFT', parent.Slider)
+	self:SetPoint('LEFT', parent.Label, 'RIGHT', 5, 0)
+	self:SetPoint('RIGHT', parent, 'RIGHT', -4, 0)
+	self:SetHeight(24)
 
 	-- set editbox text to current slider value
-	-- TODO: maybe flatten the value here
-	self:SetText(parent.Slider.Slider:GetValue())
+	if parent.setting and parent.setting.editFormatter then
+		self:SetText(parent.setting.editFormatter(value))
+	else
+		self:SetText(value)
+	end
+
 	self:SetCursorPosition(0)
 end
 
@@ -88,12 +158,18 @@ local function onEditSubmit(self)
 
 	-- get bounds and value
 	local min, max = parent.Slider.Slider:GetMinMaxValues()
-	local value = self:GetText()
+	local value = tonumber(self:GetText())
 
 	-- trigger change if value is a valid number
-	if tonumber(value) then
+	if value then
 		-- use bounds when updating value
-		parent.Slider:SetValue(math.min(math.max(value, min), max))
+		value = math.min(math.max(value, min), max)
+
+		parent.suppressSliderChange = true
+		parent.Slider:SetValue(value)
+		parent.suppressSliderChange = false
+		parent.Slider:FormatValue(value)
+        setValueIfChanged(parent, value)
 	end
 
 	self:ClearFocus()
@@ -106,10 +182,7 @@ local function onEditReset(self)
 	self:SetText('')
 	self:ClearFocus()
 
-	self:ClearAllPoints()
-	self:SetPoint('RIGHT', parent.Slider.RightText, 5, 0)
-	self:SetPoint('TOPLEFT', parent.Slider.RightText)
-	self:SetPoint('BOTTOMLEFT', parent.Slider.RightText)
+	positionEditBoxNormally(self)
 end
 
 lib.internal:CreatePool(lib.SettingType.Slider, function()
@@ -119,15 +192,11 @@ lib.internal:CreatePool(lib.SettingType.Slider, function()
 	Mixin(frame, sliderMixin)
 
 	frame:SetHeight(32)
-	frame.Slider:SetWidth(200)
 	frame.Slider.MinText:Hide()
 	frame.Slider.MaxText:Hide()
 	frame.Label:SetPoint('LEFT')
 
 	local editBox = CreateFrame('EditBox', nil, frame, 'InputBoxTemplate')
-	editBox:SetPoint('TOPLEFT', frame.Slider.RightText)
-	editBox:SetPoint('BOTTOMLEFT', frame.Slider.RightText)
-	editBox:SetPoint('RIGHT', frame.Slider.RightText, 5, 0)
 	editBox:SetAutoFocus(false)
 	editBox:SetJustifyH('CENTER')
 	editBox:SetScript('OnEditFocusGained', onEditFocus)
@@ -135,6 +204,14 @@ lib.internal:CreatePool(lib.SettingType.Slider, function()
 	editBox:SetScript('OnEscapePressed', onEditReset)
 	editBox:SetScript('OnEditFocusLost', onEditReset)
 	frame.EditBox = editBox
+	positionEditBoxNormally(editBox)
+
+	frame.Slider:ClearAllPoints()
+	frame.Slider:SetPoint('LEFT', frame.Label, 'RIGHT', 5, 0)
+	frame.Slider:SetPoint('RIGHT', editBox, 'LEFT', -5, 0)
+
+	frame.Slider.RightText:ClearAllPoints()
+	frame.Slider.RightText:SetPoint('CENTER', editBox)
 
 	frame:OnLoad()
 	return frame

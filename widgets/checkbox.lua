@@ -1,13 +1,7 @@
-local _, ns = ...
-local lib
-if ns.LibEditMode then
-	lib = ns.LibEditMode
-else
-	local MINOR, prevMinor = 15
-	lib, prevMinor = LibStub('LibEditMode')
-	if prevMinor > MINOR then
-		return
-	end
+local MINOR = 17
+local lib, minor = LibStub('LibEditMode-RPGBossBar-1.0')
+if minor > MINOR then
+	return
 end
 
 local function showTooltip(self)
@@ -20,7 +14,29 @@ local function showTooltip(self)
 	end
 end
 
+local function refreshOwnerWidgets(widget)
+	local owner = widget:GetParent()
+	owner = owner and owner:GetParent()
+
+	if owner and not owner.RefreshWidgets then
+		owner = owner:GetParent()
+	end
+
+	if owner and owner.RefreshWidgets then
+		owner:RefreshWidgets()
+	end
+end
+
 local checkboxMixin = {}
+
+local function isDisabled(data)
+	if type(data.disabled) == 'function' then
+		return data.disabled(lib:GetActiveLayoutName(), data)
+	end
+
+	return data.disabled
+end
+
 function checkboxMixin:Setup(data)
 	self.setting = data
 	self.Label:SetText(data.name)
@@ -37,17 +53,14 @@ end
 
 function checkboxMixin:Refresh()
 	local data = self.setting
-	if type(data.disabled) == 'function' then
-		self:SetEnabled(not data.disabled(lib:GetActiveLayoutName()))
-	else
-		self:SetEnabled(not data.disabled)
+	self:SetEnabled(not isDisabled(data))
+
+	local hidden = data.hidden
+	if type(hidden) == 'function' then
+		hidden = hidden(lib:GetActiveLayoutName(), data)
 	end
 
-	if type(data.hidden) == 'function' then
-		self:SetShown(not data.hidden(lib:GetActiveLayoutName()))
-	else
-		self:SetShown(not data.hidden)
-	end
+	self:SetShown(not hidden)
 end
 
 function checkboxMixin:OnCheckButtonClick()
@@ -55,7 +68,7 @@ function checkboxMixin:OnCheckButtonClick()
 	self.checked = not self.checked
 	self.setting.set(lib:GetActiveLayoutName(), not not self.checked, false)
 
-	self:GetParent():GetParent():RefreshWidgets()
+	refreshOwnerWidgets(self)
 end
 
 function checkboxMixin:SetEnabled(enabled)

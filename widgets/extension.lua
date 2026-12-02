@@ -1,13 +1,7 @@
-local _, ns = ...
-local lib
-if ns.LibEditMode then
-	lib = ns.LibEditMode
-else
-	local MINOR, prevMinor = 15
-	lib, prevMinor = LibStub('LibEditMode')
-	if prevMinor > MINOR then
-		return
-	end
+local MINOR = 17
+local lib, minor = LibStub('LibEditMode-RPGBossBar-1.0')
+if minor > MINOR then
+	return
 end
 
 local internal = lib.internal
@@ -56,11 +50,11 @@ function extensionMixin:UpdateSettings()
 		for index, data in next, settings do
 			local pool = internal:GetPool(data.kind)
 			if pool then
-				local widget = pool:Acquire(self.Settings)
-				widget.layoutIndex = index
-				widget:Setup(data)
+				local setting = pool:Acquire(self.Settings)
+				setting.layoutIndex = index
+				setting:Setup(data)
 
-				table.insert(self.Settings.widgets, widget)
+				table.insert(self.Settings.widgets, setting)
 			end
 		end
 	end

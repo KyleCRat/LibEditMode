@@ -1,17 +1,11 @@
-local MINOR = 15
-
-local _, ns = ...
-local lib
-if ns.LibEditMode then
-	lib = ns.LibEditMode
-else
-	lib = LibStub:NewLibrary('LibEditMode', MINOR)
-	if not lib then
-		-- this or a newer version is already loaded
-		return
-	end
+local MINOR = 17
+local lib = LibStub:NewLibrary('LibEditMode-RPGBossBar-1.0', MINOR)
+if not lib then
+	-- this or a newer version is already loaded
+	return
 end
 
+-- RPGBossBar fork of LibEditMode with a bounded, collapsible settings dialog.
 lib.internal = {} -- internal methods, do not use directly
 local internal = lib.internal
 
@@ -322,6 +316,7 @@ do -- deal with hooks and events
 			onSpecChanged(...)
 		end
 	end)
+
 	EventRegistry:RegisterCallback('EditMode.SavedLayouts', function(...)
 		if lib.hookVersion == MINOR then
 			onEditModeLayoutChanged(...)
@@ -518,7 +513,11 @@ Refresh the dialog attached to the frame.
 function lib:RefreshFrameSettings(frame)
 	local selection = lib.frameSelections[frame]
 	if selection and internal.dialog and internal.dialog.selection == selection and internal.dialog:IsVisible() then
-		internal.dialog:Update(selection)
+		if internal.dialog:IsDropdownMenuOpen() then
+			internal.dialog:DeferRefresh(selection)
+		else
+			internal.dialog:Update(selection)
+		end
 	end
 end
 
@@ -845,8 +844,12 @@ Table containing the following entries:
 | maxValue  | upper bound for the slider        | number   | no       | 1       |
 | valueStep | step increment between each value | number   | no       | 1       |
 | formatter | formatter for the display value   | function | no       |         |
+| editFormatter | formatter for the edit box value | function | no       |         |
+| snapToStep | round slider-originated changes to `valueStep` | boolean | no | false |
 
-- The formatter passes `value` as the sole argument and expects a number value in return.
+- The formatter passes `value` as the sole argument and expects a display value in return.
+- `editFormatter` only affects the value shown when the text input is focused.
+- `snapToStep` does not round manually typed values.
 
 ### ColorPicker ![](https://img.shields.io/badge/object-teal)
 
@@ -862,6 +865,7 @@ Even if `hasOpacity` is set to `false` (which is the default value) the ColorMix
 | key       | value                            | type    | required | default |
 |:----------|:---------------------------------|:--------|:---------|:--------|
 | hideLabel | whether or not to hide the label | boolean | no       | false   |
+| collapsed | whether the following section is collapsed | boolean | no | false |
 
 ### Expander
 
@@ -890,8 +894,13 @@ One of:
 - `Checkbox`
 - `Slider`
 - `Divider`
+- `Button`
+- `TextInput`
 - `ColorPicker`
 - `Expander`
 --]]
 lib.SettingType = CopyTable(Enum.EditModeSettingDisplayType)
+lib.SettingType.Button = 'button'
+lib.SettingType.TextInput = 'textinput'
 lib.SettingType.ColorPicker = 10 -- leave some room for blizzard expansion
+lib.SettingType.Expander = 'expander'
