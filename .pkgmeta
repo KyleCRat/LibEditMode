@@ -2,6 +2,10 @@ package-as: LibEditMode
 
 enable-nolib-creation: no
 
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
 externals:
   LibStub:
     url: https://repos.curseforge.com/wow/libstub/trunk
@@ -11,6 +15,8 @@ required-dependencies:
   - libstub
 
 ignore:
-  - README.md
+  - AGENTS.md
+  - selene.toml
+  - wow.yml
   - tests
   - utils

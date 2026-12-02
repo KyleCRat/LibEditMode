@@ -1,6 +1,6 @@
-local MINOR = 17
+local MINOR = 18
 local lib, minor = LibStub("LibEditMode-RPGBossBar-1.0")
-if minor > MINOR then return end
+if minor ~= MINOR or lib.internal.embeddingAddon ~= ... then return end
 
 local function showTooltip(self)
     if self.setting and self.setting.desc then

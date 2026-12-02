@@ -34,6 +34,12 @@ read_globals = {
 	'UIParent',
 	'SettingsTooltip',
 	'DefaultTooltipMixin',
+	'DropdownButtonMixin',
+	'Menu',
+	'MenuInputContext',
+	'MenuResponse',
+	'MenuUtil',
+	'ScrollBoxConstants',
 
 	-- FrameXML functions
 	'CopyTable',

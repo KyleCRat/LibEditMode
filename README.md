@@ -1,21 +1,24 @@
-# LibEditMode
+# RPG Edit Mode Controls
 
-This is a library addon for the popular MMORPG "World of Warcraft.
+RPGBossBar and PhasedCombatTimer use this fork for their Edit Mode settings.
+Load LibStub, then `embed.xml`, and request `LibStub("LibEditMode-RPGBossBar-1.0")`.
 
 ## Description
 
 LibEditMode is a library that allows a developer to integrate their frames into the Edit Mode introduced in Dragonflight.
 
-It has feature parity with the systems Blizzard added to the Edit Mode, but limits its re-use of methods to limit taint issues.
+The fork includes collapsible sections, text inputs, keyboard dropdown
+navigation, and a scrollable settings dialog. Preset layout keys are
+`Modern`, `Classic`, and `Gamepad` on clients that supply those presets.
 
 For details on how to implement this in your own addon, please see the wiki:  
 <https://github.com/p3lim-wow/LibEditMode/wiki>
 
 ## Feedback
 
-If you have a question, please use the [discussions section on GitHub](https://github.com/p3lim-wow/LibEditMode/discussions).  
-If you would like to report a bug or contribute to the project, please follow [this link](https://github.com/p3lim-wow/LibEditMode/issues?q=) to get started.
+Report issues with these controls to the maintainer of the
+[fork](https://github.com/KyleCRat/LibEditMode).
 
 ## Legal
 
-Please see the [LICENSE](https://github.com/p3lim-wow/LibEditMode/blob/master/LICENSE.txt) file.
+See [LICENSE.txt](LICENSE.txt) for the upstream terms.

@@ -1,4 +1,4 @@
-local MINOR = 17
+local MINOR = 18
 local lib = LibStub:NewLibrary("LibEditMode-RPGBossBar-1.0", MINOR)
 if not lib then
     -- this or a newer version is already loaded
@@ -6,8 +6,10 @@ if not lib then
 end
 
 -- RPGBossBar fork of LibEditMode with a bounded, collapsible settings dialog.
-lib.internal = {} -- internal methods, do not use directly
+-- Previously registered drag scripts retain this table across LibStub upgrades.
+lib.internal = lib.internal or {}
 local internal = lib.internal
+internal.embeddingAddon = ...
 
 -- keep a variable stored for the latest version, used to avoid hooks and events
 -- firing for older versions of the library when it has been "globally" upgraded with LibStub
@@ -33,20 +35,26 @@ lib.subSystemButtons = lib.subSystemButtons or {}
 
 lib.layoutCache = lib.layoutCache or {}
 
-local layoutNames = setmetatable({ "Modern", "Classic" }, {
-    __index = function(t, key)
-        if key > 2 then
-            -- the first 2 indices are reserved for 'Modern' and 'Classic' layouts, and anything
-            -- else are custom ones, although GetLayouts() doesn't return data for the 'Modern'
-            -- and 'Classic' layouts, so we'll have to substract and check
-            local layouts = lib.layoutCache
-            if (key - 2) <= #layouts then return layouts[key - 2].layoutName end
-        else
-            -- also work for 'Modern' and 'Classic'
-            return rawget(t, key)
-        end
-    end,
-})
+-- Blizzard prepends the available preset maps to the custom layout list.
+-- Keep these names independent of locale: consumers use them as saved keys.
+local presetNames = {}
+for _, preset in ipairs({
+    { "EDIT_MODE_MODERN_SYSTEM_MAP", "Modern" },
+    { "EDIT_MODE_CLASSIC_SYSTEM_MAP", "Classic" },
+    { "EDIT_MODE_GAMEPAD_SYSTEM_MAP", "Gamepad" },
+}) do
+    if _G[preset[1]] then table.insert(presetNames, preset[2]) end
+end
+
+local presetCount = #presetNames
+
+local function getLayoutName(index)
+    if not index then return end
+    if index <= presetCount then return presetNames[index] end
+
+    local layout = lib.layoutCache[index - presetCount]
+    return layout and layout.layoutName
+end
 
 local function resetDialogs()
     if internal.dialog then internal.dialog:Hide() end
@@ -213,7 +221,7 @@ local function onEditModeChanged(_, layoutInfo)
         for _, callback in next, lib.anonCallbacksLayout do
             securecallfunction(
                 callback,
-                layoutNames[activeLayout],
+                getLayoutName(activeLayout),
                 activeLayout
             )
         end
@@ -290,7 +298,7 @@ local function onEditModeLayoutChanged()
                     )
                 end
 
-                if index == (lib.activeLayout - 2) then
+                if lib.activeLayout == index + presetCount then
                     -- the currently active layout was renamed, we trigger a layout update
                     lib.activeLayout = nil
                     onEditModeChanged(nil, layoutInfo)
@@ -720,7 +728,7 @@ function lib:RegisterCallback(event, callback)
         if lib.activeLayout then
             securecallfunction(
                 callback,
-                layoutNames[lib.activeLayout],
+                getLayoutName(lib.activeLayout),
                 lib.activeLayout
             )
         end
@@ -752,7 +760,7 @@ This will not return valid data until after the layout has been loaded from the 
 Data will be available for the ["layout" callback](#libeditmoderegistercallbackevent-callback).
 --]]
 function lib:GetActiveLayoutName()
-    return lib.activeLayout and layoutNames[lib.activeLayout]
+    return getLayoutName(lib.activeLayout)
 end
 
 --[[ LibEditMode:IsInEditMode() ![](https://img.shields.io/badge/function-blue)
@@ -780,7 +788,7 @@ function internal:TriggerCallback(frame, ...)
         securecallfunction(
             lib.frameCallbacks[frame],
             frame,
-            layoutNames[lib.activeLayout],
+            getLayoutName(lib.activeLayout),
             ...
         )
     end

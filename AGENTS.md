@@ -7,4 +7,6 @@ same implementation revision.
 From the library root, run `stylua --check .` (2.5.2), `selene .` (0.31.0),
 and `luac -p` on each Lua file using Lua 5.1. Format with
 `stylua --verify .`. Use four spaces and separate multiline functions with a
-blank line. The file `tests/button.lua` is an in-game example.
+blank line. Run `lua tests/layouts.lua PATH/TO/LibStub.lua` for layout and
+load-order coverage. Append paths to older embeds to exercise upgrades in both
+directions. The file `tests/button.lua` is an in-game example.

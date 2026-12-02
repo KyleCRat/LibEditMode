@@ -1,8 +1,8 @@
-## Interface: 120000, 120001, 120007, 20505
+## Interface: 16001, 20505, 120000, 120001, 120007, 120100, 120105, 120107
 ## Author: p3lim, RPGBossBar modifications
-## Version: 15-rpgbb
-## Title: Lib: EditMode - RPGBossBar Fork
-## Notes: RPGBossBar-specific Edit Mode integration fork
+## Version: 18-rpgbb
+## Title: RPG Edit Mode Controls
+## Notes: Shared Edit Mode controls for RPG Boss Bar and Phased Combat Timer
 ## OptionalDeps: LibStub
 
 #@non-debug@
