@@ -1,0 +1,75 @@
+base: lua51
+globals:
+    ButtonDB:
+        property: full-write
+    C_EditMode:
+        any: true
+    ColorPickerFrame:
+        any: true
+    CopyTable:
+        any: true
+    CreateColor:
+        any: true
+    CreateFrame:
+        any: true
+    CreateMinimalSliderFormatter:
+        any: true
+    CreateUnsecuredObjectPool:
+        any: true
+    DISABLED_FONT_COLOR:
+        any: true
+    DefaultTooltipMixin:
+        any: true
+    DropdownButtonMixin:
+        any: true
+    EditModeManagerFrame:
+        any: true
+    EditModeSystemSettingsDialog:
+        any: true
+    Enum:
+        any: true
+    EventRegistry:
+        any: true
+    GenerateClosure:
+        any: true
+    HUD_EDIT_MODE_RESET_POSITION:
+        any: true
+    InCombatLockdown:
+        any: true
+    IsShiftKeyDown:
+        any: true
+    LibStub:
+        any: true
+    Menu:
+        any: true
+    MenuInputContext:
+        any: true
+    MenuResponse:
+        any: true
+    MenuUtil:
+        any: true
+    MinimalSliderWithSteppersMixin:
+        any: true
+    Mixin:
+        any: true
+    PlaySound:
+        any: true
+    RESET_TO_DEFAULT:
+        any: true
+    SOUNDKIT:
+        any: true
+    ScrollBoxConstants:
+        any: true
+    SettingsTooltip:
+        any: true
+    UIParent:
+        any: true
+    WHITE_FONT_COLOR:
+        any: true
+    hooksecurefunc:
+        any: true
+    securecallfunction:
+        any: true
+    table.wipe:
+        args:
+            - type: table
